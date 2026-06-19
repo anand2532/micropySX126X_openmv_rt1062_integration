@@ -4,7 +4,10 @@ from sys import implementation
 
 if implementation.name == 'micropython':
     from machine import SPI, Pin
-    from utime import sleep_ms, sleep_us, ticks_ms, ticks_us, ticks_diff
+    try:
+        from utime import sleep_ms, sleep_us, ticks_ms, ticks_us, ticks_diff
+    except ImportError:
+        from time import sleep_ms, sleep_us, ticks_ms, ticks_us, ticks_diff
 
 if implementation.name == 'circuitpython':
     import digitalio
@@ -37,13 +40,19 @@ if implementation.name == 'circuitpython':
 
 class SX126X:
 
-    def __init__(self, spi_bus, clk, mosi, miso, cs, irq, rst, gpio):
+    def __init__(self, spi_bus, clk, mosi, miso, cs, irq, rst, gpio, spi=None):
         self._irq = irq
         if implementation.name == 'micropython':
-          try:
-              self.spi = SPI(spi_bus, mode=SPI.MASTER, baudrate=2000000, pins=(clk, mosi, miso))        # Pycom variant uPy
-          except:
-              self.spi = SPI(spi_bus, baudrate=2000000, sck=Pin(clk), mosi=Pin(mosi), miso=Pin(miso))   # Generic variant uPy
+          if spi is not None:
+              self.spi = spi
+          else:
+              try:
+                  self.spi = SPI(spi_bus, mode=SPI.MASTER, baudrate=2000000, pins=(clk, mosi, miso))        # Pycom variant uPy
+              except:
+                  try:
+                      self.spi = SPI(spi_bus, baudrate=2000000, sck=Pin(clk), mosi=Pin(mosi), miso=Pin(miso))   # Generic variant uPy
+                  except TypeError:
+                      self.spi = SPI(spi_bus, baudrate=2000000, polarity=0, phase=0)
           self.cs = Pin(cs, mode=Pin.OUT)
           self.irq = Pin(irq, mode=Pin.IN)
           self.rst = Pin(rst, mode=Pin.OUT)
